@@ -157,7 +157,7 @@ class YtDlClient(
 
     private fun parseResolvedStream(root: JSONObject): ResolvedStream {
         val formats = root.optJSONArray("formats") ?: JSONArray()
-        val headers = readHeaders(root.optJSONObject("http_headers"))
+        val headers = readHeaders(root.optJSONObject("http_headers")).toMutableMap()
         val requested = root.optJSONArray("requested_formats")
         var selectedVideoUrl: String? = null
         var selectedAudioUrl: String? = null
@@ -306,10 +306,11 @@ class YtDlClient(
         val qualities = candidates
             .distinctBy { it.quality.id }
             .sortedWith(
-                compareByDescending<VideoQuality> { it.height }
-                    .thenByDescending { it.fps }
-                    .thenByDescending { it.bitrate }
+                compareByDescending<Candidate> { it.quality.height }
+                    .thenByDescending { it.quality.fps }
+                    .thenByDescending { it.quality.bitrate }
             )
+            .map { it.quality }
             .toMutableList()
 
         bestAudio?.let { audio ->
