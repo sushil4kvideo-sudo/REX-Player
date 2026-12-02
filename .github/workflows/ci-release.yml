@@ -28,6 +28,17 @@ jobs:
           java-version: 17
           cache: gradle
 
+      - name: Set up Python for the bundled yt-dlp engine
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Android native toolchains
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake
+        run: sdkmanager "ndk;27.0.12077973" "cmake;3.22.1"
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 

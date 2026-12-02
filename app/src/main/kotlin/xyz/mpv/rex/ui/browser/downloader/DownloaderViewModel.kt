@@ -135,7 +135,7 @@ class DownloaderViewModel(
                         it.copy(
                             isResolving = false,
                             needsAddon = true,
-                            errorMessage = "Install the official REX Ytdlp companion to read YouTube formats."
+                            errorMessage = "The built-in yt-dlp engine is unavailable. Restart REX Player and try again."
                         )
                     }
                     return@launch
@@ -524,7 +524,7 @@ class DownloaderViewModel(
                 format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
             } else 0
         }.getOrDefault(0)
-        return configured.coerceIn(1 * 1024 * 1024, 32 * 1024 * 1024)
+        return configured.coerceIn(1 * 1024 * 1024, 64 * 1024 * 1024)
     }
 
     private fun isYoutubeUrl(value: String): Boolean {

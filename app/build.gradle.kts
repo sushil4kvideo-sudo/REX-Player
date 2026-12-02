@@ -7,14 +7,17 @@ plugins {
   alias(libs.plugins.kotlinx.serialization)
   alias(libs.plugins.ksp)
   alias(libs.plugins.room)
+  alias(libs.plugins.chaquopy)
 }
 
 android {
   namespace = "xyz.mpv.rex"
   compileSdk = 36
+  ndkVersion = "27.0.12077973"
 
   defaultConfig {
-    applicationId = "xyz.mpv.rex"
+    applicationId = "xyz.mpv.rexplayer"
+    ndk { abiFilters += "arm64-v8a" }
     minSdk = 26
     targetSdk = 36
     versionCode = 217
@@ -30,6 +33,10 @@ android {
     buildConfigField("boolean", "ENABLE_UPDATE_FEATURE", "true")
     buildConfigField("boolean", "SCOPED_STORAGE_ONLY", "false")
     buildConfigField("boolean", "IS_PREVIEW", "false")
+  }
+
+  externalNativeBuild {
+    cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" }
   }
 
   dependenciesInfo {
@@ -147,6 +154,13 @@ android {
   @Suppress("UnstableApiUsage")
   androidResources {
     generateLocaleConfig = true
+  }
+}
+
+chaquopy {
+  defaultConfig {
+    version = "3.12"
+    pip { install("yt-dlp[default]") }
   }
 }
 

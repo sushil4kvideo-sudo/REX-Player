@@ -51,7 +51,7 @@ REX Player is an advanced, customizable video player for Android. It combines th
 
 - Advanced video playback powered by libmpv, with customizable gestures, frame navigation, zoom, and pan.
 - Browse local files, organize playlists, track watched videos, and enjoy Shorts mode.
-- Stream media from SMB, WebDAV, FTP, direct URLs, and supported web platforms using the optional REX Ytdlp companion app.
+- Stream media from SMB, WebDAV, FTP, direct URLs, and supported web platforms using the built-in yt-dlp extractor (no companion app required).
 - Customize the player with glass-themed controls, dynamic tabs, subtitle settings, and HDR-to-SDR tone mapping.
 - Connect to Jellyfin and share files with nearby devices over your local network.
 

@@ -144,7 +144,7 @@ object YtdlSettingsScreen : Screen {
 
         CollapsibleHeaderScreen(
           containerColor = pageColor,
-            title = "yt-dlp",
+            title = "Downloader Engine",
             showBackButton = true,
             onBackClick = backstack::navigateBack,
             actions = {
@@ -168,78 +168,51 @@ object YtdlSettingsScreen : Screen {
                         bottom = navBarHeight + 24.dp,
                     ),
                 ) {
-                    // Section 1: Addon Status Card
+                    // Built-in extractor status
                     item {
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = 16.dp, vertical = 6.dp)
                                 .preferenceHighlight("yt-dlp", RoundedCornerShape(24.dp))
                         ) {
-                            if (!isAddonInstalled) {
-                                AddonNotInstalledCard(
-                                    onDownloadClick = {
-                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ADDON_GITHUB_RELEASES_URL))
-                                        context.startActivity(intent)
-                                    },
-                                    onRefreshClick = { refreshStatus() }
-                                )
-                            } else {
-                                AddonInstalledCard(
-                                    status = ytdlpStatus,
-                                    isRefreshing = isRefreshingStatus,
-                                    onInstall = {
-                                        showUpdateDialog = true
-                                        isUpdating = true
-                                        updateLogs = "Installing yt-dlp into companion add-on...\n"
-                                        updateSuccess = null
-                                        scope.launch {
-                                            val success = ytDlClient.runInstall { logMsg ->
-                                                updateLogs += logMsg
-                                            }
-                                            isUpdating = false
-                                            updateSuccess = success
-                                            refreshStatus()
-                                        }
-                                    },
-                                    onCheckUpdate = { nightly ->
-                                        showUpdateDialog = true
-                                        isUpdating = true
-                                        updateLogs = if (nightly) "Updating yt-dlp to nightly channel...\n" else "Checking for yt-dlp updates...\n"
-                                        updateSuccess = null
-                                        scope.launch {
-                                            val success = ytDlClient.runUpdate(nightly) { logMsg ->
-                                                updateLogs += logMsg
-                                            }
-                                            isUpdating = false
-                                            updateSuccess = success
-                                            refreshStatus()
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                colors = CardDefaults.cardColors(containerColor = cardColor),
+                            ) {
+                                Column(modifier = Modifier.padding(20.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Outlined.CheckCircle,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(26.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column {
+                                            Text(
+                                                "Built-in yt-dlp engine",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Text(
+                                                if (ytdlpStatus?.isInstalled == true) "Ready · " + (ytdlpStatus?.version ?: "Bundled") else "Starting bundled extractor…",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
                                         }
                                     }
-                                )
-                            }
-                        }
-                    }
-
-                    // Section 1b: Extractor update channel
-                    item {
-                        PreferenceSectionHeader(title = "Extractor Updates")
-                    }
-
-                    item {
-                        val preferNightly by preferences.preferNightly.collectAsState()
-
-                        GroupedListColumn {
-                            GroupedPreferenceCard(
-                              color = cardColor, tonalElevation = 0.dp,
-                                position = GroupPosition.ONLY,
-                                highlightKey = "Prefer Nightly Channel",
-                            ) {
-                                SwitchPreference(
-                                    value = preferNightly,
-                                    onValueChange = { preferences.preferNightly.set(it) },
-                                    title = { Text("Prefer Nightly Channel") },
-                                    summary = { Text("Receive cutting-edge yt-dlp nightly extractor fixes", color = MaterialTheme.colorScheme.outline) },
-                                )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        "YouTube extraction runs inside REX Player. No separate downloader app or add-on is needed.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (isRefreshingStatus) {
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    }
+                                }
                             }
                         }
                     }
@@ -482,7 +455,7 @@ object YtdlSettingsScreen : Screen {
                                         fontWeight = FontWeight.Bold,
                                     )
                                     Text(
-                                        text = "Paste a video URL to test IPC resolution directly with the add-on.",
+                                        text = "Paste a video URL to test the built-in extractor.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -524,7 +497,7 @@ object YtdlSettingsScreen : Screen {
                                                 color = MaterialTheme.colorScheme.onPrimary,
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
-                                            Text("Resolving via Addon...")
+                                            Text("Resolving with built-in engine...")
                                         } else {
                                             Icon(Icons.Outlined.PlayArrow, contentDescription = null)
                                             Spacer(modifier = Modifier.width(8.dp))
