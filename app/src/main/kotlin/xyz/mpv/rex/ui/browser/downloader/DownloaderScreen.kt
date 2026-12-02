@@ -68,6 +68,8 @@ object DownloaderScreen : Screen {
             factory = DownloaderViewModel.factory(context.applicationContext as android.app.Application),
         )
         val state by viewModel.uiState.collectAsState()
+        // Capture the delegated state value once so Kotlin can smart-cast it safely.
+        val resolvedStream = state.resolved
         val navigationBarHeight = LocalNavigationBarHeight.current
 
         Scaffold(
@@ -341,7 +343,7 @@ object DownloaderScreen : Screen {
                     }
                 }
 
-                if (state.resolved != null && state.resolved.availableQualities.isEmpty()) {
+                if (resolvedStream != null && resolvedStream.availableQualities.isEmpty()) {
                     item(key = "no_qualities") {
                         StatusCard(
                             title = "No formats found",

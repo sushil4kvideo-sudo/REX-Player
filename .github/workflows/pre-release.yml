@@ -10,7 +10,7 @@ on:
 
 jobs:
   release-for-github:
-    name: "Preview Release for GitHub"
+    name: "Preview Release arm64-v8a APK"
     runs-on: ubuntu-latest
 
     steps:
@@ -22,72 +22,52 @@ jobs:
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'adopt'
+          distribution: temurin
           java-version: 17
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Build preview APKs
+      - name: Build arm64-v8a preview APK
         run: ./gradlew assemblePreview --stacktrace
 
       - name: Get tag name
-        if: startsWith(github.ref, 'refs/tags/')
         run: echo "VERSION_TAG=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
 
-      - name: Verify build output
+      - name: Sign arm64-v8a preview APK
+        shell: bash
         run: |
-          PREVIEW_DIR="app/build/outputs/apk/preview"
-          if [ ! -d "$PREVIEW_DIR" ]; then
-            echo "Preview directory does not exist!"
-            find app/build/outputs -name "*.apk" -type f
+          set -euo pipefail
+          apk="app/build/outputs/apk/preview/app-arm64-v8a-preview.apk"
+          if [[ ! -f "$apk" ]]; then
+            echo "::error::arm64-v8a preview APK not found"
+            find app/build/outputs -type f -name '*.apk' -print || true
             exit 1
           fi
-          ls -lah "$PREVIEW_DIR"
-
-      - name: Sign APKs
-        run: |
-          set -e
-          PREVIEW_DIR="app/build/outputs/apk/preview"
-          
-          echo "${{ secrets.SIGNING_KEYSTORE }}" | base64 -d > release.keystore
-          
-          APK_COUNT=$(find "$PREVIEW_DIR" -name "app-*-preview.apk" -type f | wc -l)
-          if [ "$APK_COUNT" -eq 0 ]; then
-            echo "No preview APK files found"
-            ls -lah "$PREVIEW_DIR"
-            rm release.keystore
+          printf '%s' "${{ secrets.SIGNING_KEYSTORE }}" | base64 -d > release.keystore
+          trap 'rm -f release.keystore' EXIT
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [[ -z "$apksigner" ]]; then
+            echo "::error::Android apksigner was not found"
             exit 1
           fi
-          
-          find "$PREVIEW_DIR" -name "app-*-preview.apk" -type f | while read -r apk; do
-            $ANDROID_HOME/build-tools/34.0.0/apksigner sign \
-              --ks release.keystore \
-              --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" \
-              --ks-pass "pass:${{ secrets.SIGNING_STORE_PASSWORD }}" \
-              --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
-              "$apk"
-            $ANDROID_HOME/build-tools/34.0.0/apksigner verify "$apk"
-          done
-          
-          rm release.keystore
-          ls -lh "$PREVIEW_DIR"/app-*-preview.apk
+          "$apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" \
+            --ks-pass "pass:${{ secrets.SIGNING_STORE_PASSWORD }}" \
+            --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
+            "$apk"
+          "$apksigner" verify "$apk"
 
-      - name: Copy built artifacts
+      - name: Prepare preview APK
         run: |
-          set -e
+          set -euo pipefail
           mkdir -p preview
-          declare -a apks=("universal" "arm64-v8a" "armeabi-v7a" "x86" "x86_64")
-
-          for abi in "${apks[@]}"; do
-            src="app/build/outputs/apk/preview/app-${abi}-preview.apk"
-            dest="preview/REX-Player-preview-${abi}-${{ env.VERSION_TAG }}.apk"
-            if [ -f "$src" ]; then
-              cp "$src" "$dest"
-              sha=$(sha256sum "$dest" | awk '{ print $1 }')
-              echo "apk-${abi}-sha256=$sha" >> $GITHUB_ENV
-            fi
-          done
+          src="app/build/outputs/apk/preview/app-arm64-v8a-preview.apk"
+          dst="preview/REX-Player-preview-arm64-v8a-${VERSION_TAG}.apk"
+          test -f "$src"
+          cp "$src" "$dst"
+          echo "apk_arm64_v8a_sha256=$(sha256sum "$dst" | awk '{print $1}')" >> "$GITHUB_ENV"
 
       - name: Create GitHub pre-release
         uses: softprops/action-gh-release@v2
@@ -95,21 +75,12 @@ jobs:
           tag_name: ${{ env.VERSION_TAG }}
           name: "REX Player ${{ env.VERSION_TAG }}"
           body: |
-            
             ### Checksums
+
             | Variant | SHA-256 |
             | ------- | ------- |
-            | arm64-v8a | ${{ env.apk-arm64-v8a-sha256 }} |
-            | armeabi-v7a | ${{ env.apk-armeabi-v7a-sha256 }} |
-            | Universal | ${{ env.apk-universal-sha256 }} |
-            | x86 | ${{ env.apk-x86-sha256 }} |
-            | x86_64 | ${{ env.apk-x86_64-sha256 }} |
-          files: |
-            preview/REX-Player-preview-universal-${{ env.VERSION_TAG }}.apk
-            preview/REX-Player-preview-arm64-v8a-${{ env.VERSION_TAG }}.apk
-            preview/REX-Player-preview-armeabi-v7a-${{ env.VERSION_TAG }}.apk
-            preview/REX-Player-preview-x86-${{ env.VERSION_TAG }}.apk
-            preview/REX-Player-preview-x86_64-${{ env.VERSION_TAG }}.apk
+            | arm64-v8a | ${{ env.apk_arm64_v8a_sha256 }} |
+          files: preview/REX-Player-preview-arm64-v8a-${{ env.VERSION_TAG }}.apk
           draft: false
           prerelease: true
         env:
