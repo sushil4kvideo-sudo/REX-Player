@@ -17,7 +17,6 @@ android {
 
   defaultConfig {
     applicationId = "xyz.mpv.rexplayer"
-    ndk { abiFilters += "arm64-v8a" }
     minSdk = 26
     targetSdk = 36
     versionCode = 217
