@@ -161,31 +161,50 @@ class YtDlClient(
         val requested = root.optJSONArray("requested_formats")
         var selectedVideoUrl: String? = null
         var selectedAudioUrl: String? = null
+        var selectedVideoNeedsAudio = false
 
         if (requested != null) {
+            var videoFormat: JSONObject? = null
+            var audioFormat: JSONObject? = null
             for (index in 0 until requested.length()) {
                 val format = requested.optJSONObject(index) ?: continue
-                val url = format.optString("url").takeIf(String::isNotBlank) ?: continue
                 val videoCodec = format.optString("vcodec")
                 val audioCodec = format.optString("acodec")
-                if (videoCodec.isNotBlank() && videoCodec != "none") {
-                    selectedVideoUrl = url
-                } else if (audioCodec.isNotBlank() && audioCodec != "none") {
-                    selectedAudioUrl = url
+                when {
+                    videoCodec.isNotBlank() && videoCodec != "none" -> videoFormat = format
+                    audioCodec.isNotBlank() && audioCodec != "none" -> audioFormat = format
                 }
+            }
+
+            if (videoFormat != null) {
+                selectedVideoUrl = videoFormat.optString("url").takeIf(String::isNotBlank)
+                val audioCodec = videoFormat.optString("acodec")
+                selectedVideoNeedsAudio = audioCodec.isBlank() || audioCodec == "none"
+                selectedAudioUrl = audioFormat?.optString("url")?.takeIf(String::isNotBlank)
                 if (headers.isEmpty()) {
-                    format.optJSONObject("http_headers")?.let { headers.putAll(readHeaders(it)) }
+                    videoFormat.optJSONObject("http_headers")?.let { headers.putAll(readHeaders(it)) }
+                }
+            } else if (audioFormat != null) {
+                // Keep audio-only streams in the legacy videoUrl slot; the selected
+                // quality metadata carries isAudioOnly so the downloader saves audio.
+                selectedVideoUrl = audioFormat.optString("url").takeIf(String::isNotBlank)
+                if (headers.isEmpty()) {
+                    audioFormat.optJSONObject("http_headers")?.let { headers.putAll(readHeaders(it)) }
                 }
             }
         } else {
             selectedVideoUrl = root.optString("url").takeIf(String::isNotBlank)
+            val videoCodec = root.optString("vcodec")
+            val audioCodec = root.optString("acodec")
+            selectedVideoNeedsAudio = videoCodec != "none" &&
+                (audioCodec.isBlank() || audioCodec == "none")
         }
 
         val bestAudio = bestAudioFormat(formats)
-        val available = buildQualities(formats, bestAudio)
-        if (selectedAudioUrl == null) {
+        if (selectedVideoNeedsAudio && selectedAudioUrl.isNullOrBlank()) {
             selectedAudioUrl = bestAudio?.optString("url")?.takeIf(String::isNotBlank)
         }
+        val available = buildQualities(formats, bestAudio)
 
         val subtitles = mutableMapOf<String, String>()
         root.optJSONObject("subtitles")?.let { all ->

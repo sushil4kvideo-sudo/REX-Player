@@ -13,7 +13,6 @@ set(QJS_BUILD_CLI_WITH_MIMALLOC OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(
     quickjs_ng
     URL https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.18.0.tar.gz
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 FetchContent_MakeAvailable(quickjs_ng)
 
