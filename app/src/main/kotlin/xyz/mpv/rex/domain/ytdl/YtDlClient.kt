@@ -283,7 +283,9 @@ class YtDlClient(
             }
             val bitrate = (item.optDouble("tbr", item.optDouble("vbr", 0.0)) * 1000).toLong()
             val label = height.toString() + "p" +
-                (if (fps > 0) " · " + fps + " fps" else "") + " · " + codecLabel
+                (if (fps > 0) " · " + fps + " fps" else "") +
+                " · " + codecLabel +
+                (if (bitrate > 0L) " · " + String.format(Locale.ROOT, "%.1f Mbps", bitrate / 1_000_000.0) else "")
             candidates += Candidate(
                 quality = VideoQuality(
                     id = item.optString("format_id").ifBlank { index.toString() },
@@ -302,9 +304,7 @@ class YtDlClient(
         }
 
         val qualities = candidates
-            .groupBy { it.quality.height.toString() + ":" + (it.quality.fps >= 50) }
-            .values
-            .mapNotNull { group -> group.maxByOrNull { it.score }?.quality }
+            .distinctBy { it.quality.id }
             .sortedWith(
                 compareByDescending<VideoQuality> { it.height }
                     .thenByDescending { it.fps }
