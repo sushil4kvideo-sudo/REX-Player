@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk="app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk"
+          apk="app/build/outputs/apk/release/app-release-unsigned.apk"
           if [[ ! -f "$apk" ]]; then
             echo "::error::Unsigned arm64-v8a APK not found"
             find app/build/outputs -type f -name '*.apk' -print || true
@@ -71,7 +71,7 @@ jobs:
       - name: Prepare release APK
         run: |
           set -euo pipefail
-          apk="app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+          apk="app/build/outputs/apk/release/app-release.apk"
           dst="REX-Player-arm64-v8a-${VERSION_TAG}.apk"
           test -f "$apk"
           cp "$apk" "$dst"

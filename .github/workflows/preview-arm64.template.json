@@ -1,0 +1,15 @@
+{
+  "tag_name": "r${COMMIT_COUNT}",
+  "name": "REX Player Preview r${COMMIT_COUNT}",
+  "body": "Preview build generated from the ${BRANCH_NAME} branch.",
+  "published_at": "${BUILD_TIME}",
+  "html_url": "https://mpvrex.github.io/REX-Player/",
+  "assets": [
+    {
+      "name": "REX-Player-preview-r${COMMIT_COUNT}-arm64-v8a.apk",
+      "browser_download_url": "https://mpvrex.github.io/REX-Player/REX-Player-preview-r${COMMIT_COUNT}-arm64-v8a.apk",
+      "size": ${ARM64_BYTES},
+      "content_type": "application/vnd.android.package-archive"
+    }
+  ]
+}

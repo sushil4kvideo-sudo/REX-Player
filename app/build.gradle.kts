@@ -1,4 +1,3 @@
-import com.android.build.api.variant.FilterConfiguration
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -41,15 +40,6 @@ android {
   dependenciesInfo {
     includeInApk = false
     includeInBundle = false
-  }
-
-  splits {
-    abi {
-      isEnable = true
-      reset()
-      include("arm64-v8a")
-      isUniversalApk = false
-    }
   }
 
   signingConfigs {
@@ -164,17 +154,10 @@ chaquopy {
 }
 
 androidComponents {
-  val abiCodes = mapOf("arm64-v8a" to 2)
-
   onVariants { variant ->
     variant.outputs.forEach { output ->
-      val abi = output.filters
-        .find { it.filterType == FilterConfiguration.FilterType.ABI }
-        ?.identifier
-
-      output.versionCode.set(
-        (output.versionCode.orNull ?: 0) * 10 + (abiCodes[abi] ?: 0)
-      )
+      // Keep the existing arm64 version-code suffix for the single-ABI APK.
+      output.versionCode.set((output.versionCode.orNull ?: 0) * 10 + 2)
     }
   }
 }

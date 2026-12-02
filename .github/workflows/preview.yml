@@ -1,32 +1,26 @@
 name: Preview Build & Deploy
-# Triggering fresh validation
-
-
-permissions:
-  contents: write
-  pages: write
-  id-token: write
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: rex-player-preview-pages
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     outputs:
-      commit_count: ${{ steps.set_commit.outputs.commit_count }}
-      build_time: ${{ steps.set_commit.outputs.build_time }}
+      commit_count: ${{ steps.info.outputs.commit_count }}
+      build_time: ${{ steps.info.outputs.build_time }}
       changelog: ${{ steps.changelog.outputs.changelog }}
-      universal_size: ${{ steps.set_commit.outputs.universal_size }}
-      arm64-v8a_size: ${{ steps.set_commit.outputs.arm64-v8a_size }}
-      armeabi-v7a_size: ${{ steps.set_commit.outputs.armeabi-v7a_size }}
-      x86_size: ${{ steps.set_commit.outputs.x86_size }}
-      x86_64_size: ${{ steps.set_commit.outputs.x86_64_size }}
-      universal_bytes: ${{ steps.set_commit.outputs.universal_bytes }}
-      arm64-v8a_bytes: ${{ steps.set_commit.outputs.arm64-v8a_bytes }}
-      armeabi-v7a_bytes: ${{ steps.set_commit.outputs.armeabi-v7a_bytes }}
-      x86_bytes: ${{ steps.set_commit.outputs.x86_bytes }}
-      x86_64_bytes: ${{ steps.set_commit.outputs.x86_64_bytes }}
+      arm64_size: ${{ steps.info.outputs.arm64_size }}
+      arm64_bytes: ${{ steps.info.outputs.arm64_bytes }}
 
     steps:
       - name: Checkout repo
@@ -34,115 +28,88 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Generate preview changelog (last 20 commits)
-        id: changelog
-        run: |
-          set -e
-          LIMIT=20
-          CHANGELOG_JSON="["
-          i=0
-          while IFS=$'\t' read -r sha msg; do
-            [ -z "$sha" ] && continue
-            serial=$(git rev-list --count "$sha")
-            esc=$(printf '%s' "$msg" | jq -Rs .)
-            if [ "$i" -gt 0 ]; then CHANGELOG_JSON+=","; fi
-            CHANGELOG_JSON+="{\"serial\":$serial,\"message\":$esc,\"sha\":\"$sha\"}"
-            i=$((i+1))
-          done < <(git log --no-merges -${LIMIT} --format='%H%x09%s')
-          CHANGELOG_JSON+="]"
-          # Must be a valid JSON array of at most LIMIT entries before it can be shipped
-          jq -e "type == \"array\" and length <= ${LIMIT}" >/dev/null <<<"$CHANGELOG_JSON"
-          echo "changelog=$CHANGELOG_JSON" >> $GITHUB_OUTPUT
-
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'adopt'
-          java-version: 17
-          cache: 'gradle'
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
 
       - name: Set up Python for the bundled yt-dlp engine
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-
-      - name: Make gradlew executable
+      - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
-      - name: Build with Gradle
-        run: ./gradlew assemblePreview
+      - name: Build arm64-v8a preview APK
+        run: ./gradlew assemblePreview --stacktrace
 
-      - name: Sign APKs
+      - name: Sign preview APK
+        shell: bash
         run: |
-          set -e
-          RELEASE_DIR="app/build/outputs/apk/preview"
-          
-          echo "${{ secrets.SIGNING_KEYSTORE }}" | base64 -d > release.keystore
-          
-          # Find all unsigned APKs
-          APK_COUNT=$(find "$RELEASE_DIR" -name "app-*-preview-unsigned.apk" -type f | wc -l)
-          if [ "$APK_COUNT" -eq 0 ]; then
-            echo "No unsigned APK files found"
-            ls -lah "$RELEASE_DIR"
-            rm release.keystore
+          set -euo pipefail
+          apk="app/build/outputs/apk/preview/app-preview-unsigned.apk"
+          if [[ ! -f "$apk" ]]; then
+            echo "::error::Unsigned arm64 preview APK not found"
+            find app/build/outputs -type f -name '*.apk' -print || true
             exit 1
           fi
-          
-          find "$RELEASE_DIR" -name "app-*-preview-unsigned.apk" -type f | while read -r apk; do
-            # Rename output to remove -unsigned suffix
-            signed_apk="${apk/-unsigned/}"
-          
-            $ANDROID_HOME/build-tools/35.0.0/apksigner sign \
-              --ks release.keystore \
-              --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" \
-              --ks-pass "pass:${{ secrets.SIGNING_STORE_PASSWORD }}" \
-              --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
-              --out "$signed_apk" \
-              "$apk"
-          
-            $ANDROID_HOME/build-tools/35.0.0/apksigner verify "$signed_apk"
-            rm "$apk"
-          done
-          
-          rm release.keystore
-          ls -lh "$RELEASE_DIR"/app-*-preview.apk
+          printf '%s' "${{ secrets.SIGNING_KEYSTORE }}" | base64 -d > release.keystore
+          trap 'rm -f release.keystore' EXIT
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$apksigner"
+          "$apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" \
+            --ks-pass "pass:${{ secrets.SIGNING_STORE_PASSWORD }}" \
+            --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
+            "$apk"
+          "$apksigner" verify "$apk"
 
-      - name: Copy build artifacts
-        id: set_commit
+      - name: Prepare preview artifact
+        id: info
+        shell: bash
         run: |
-          set -e
-          commit_count=$(git rev-list --count HEAD)
-          build_time=$(date -u +"%Y-%m-%d %H:%M UTC")
-          echo "commit_count=$commit_count" >> $GITHUB_OUTPUT
-          echo "build_time=$build_time" >> $GITHUB_OUTPUT
-
-          declare -a apks=("universal" "arm64-v8a" "armeabi-v7a" "x86" "x86_64")
+          set -euo pipefail
+          commit_count="$(git rev-list --count HEAD)"
+          build_time="$(date -u +"%Y-%m-%d %H:%M UTC")"
           mkdir -p output
-          
-          for arch in "${apks[@]}"; do
-            src="app/build/outputs/apk/preview/app-${arch}-preview.apk"
-            dest="output/REX-Player-preview-r${commit_count}-${arch}.apk"
-            
-            if [ ! -f "$src" ]; then
-              echo "::error file=$src::Signed APK for $arch was not found"
-              exit 1
-            fi
-            
-            cp "$src" "$dest"
-          
-            # Get file size in human-readable format and bytes
-            size=$(du -h "$dest" | cut -f1)
-            bytes=$(stat -c%s "$dest")
-            echo "${arch}_size=$size" >> $GITHUB_OUTPUT
-            echo "${arch}_bytes=$bytes" >> $GITHUB_OUTPUT
-          done
+          src="app/build/outputs/apk/preview/app-preview-unsigned.apk"
+          dst="output/REX-Player-preview-r$commit_count-arm64-v8a.apk"
+          test -f "$src"
+          cp "$src" "$dst"
+          size="$(du -h "$dst" | cut -f1)"
+          bytes="$(stat -c%s "$dst")"
+          echo "commit_count=$commit_count" >> "$GITHUB_OUTPUT"
+          echo "build_time=$build_time" >> "$GITHUB_OUTPUT"
+          echo "arm64_size=$size" >> "$GITHUB_OUTPUT"
+          echo "arm64_bytes=$bytes" >> "$GITHUB_OUTPUT"
+          sha256sum "$dst"
 
-      - name: Upload all artifacts
+      - name: Generate preview changelog
+        id: changelog
+        shell: bash
+        run: |
+          set -euo pipefail
+          changelog='[]'
+          while IFS=$'\t' read -r sha message; do
+            [[ -z "$sha" ]] && continue
+            serial="$(git rev-list --count "$sha")"
+            item="$(jq -n --arg serial "$serial" --arg message "$message" --arg sha "$sha" \
+              '{serial: ($serial|tonumber), message: $message, sha: $sha}')"
+            changelog="$(jq -c --argjson item "$item" '. + [$item]' <<< "$changelog")"
+          done < <(git log --no-merges -n 20 --format='%H%x09%s')
+          jq -e 'type == "array" and length <= 20' >/dev/null <<< "$changelog"
+          echo "changelog=$changelog" >> "$GITHUB_OUTPUT"
+
+      - name: Upload preview APK
         uses: actions/upload-artifact@v4
         with:
-          name: preview-apks
-          path: output/
+          name: rex-player-preview-arm64
+          path: output/REX-Player-preview-r${{ steps.info.outputs.commit_count }}-arm64-v8a.apk
+          if-no-files-found: error
 
   publish:
     needs: build
@@ -151,50 +118,31 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Download artifacts
+      - name: Download preview APK
         uses: actions/download-artifact@v4
         with:
-          name: preview-apks
+          name: rex-player-preview-arm64
           path: ./public
 
       - name: Generate download page
+        env:
+          COMMIT_COUNT: ${{ needs.build.outputs.commit_count }}
+          BUILD_TIME: ${{ needs.build.outputs.build_time }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          ARM64_SIZE: ${{ needs.build.outputs.arm64_size }}
+          ARM64_BYTES: ${{ needs.build.outputs.arm64_bytes }}
         run: |
-          export COMMIT_COUNT=${{ needs.build.outputs.commit_count }}
-          export BUILD_TIME="${{ needs.build.outputs.build_time }}"
-          export BRANCH_NAME="${{ github.ref_name }}"
-          export UNIVERSAL_SIZE="${{ needs.build.outputs.universal_size }}"
-          export ARM64_SIZE="${{ needs.build.outputs.arm64-v8a_size }}"
-          export ARMV7_SIZE="${{ needs.build.outputs.armeabi-v7a_size }}"
-          export X86_SIZE="${{ needs.build.outputs.x86_size }}"
-          export X86_64_SIZE="${{ needs.build.outputs.x86_64_size }}"
-          
-          export UNIVERSAL_BYTES=$(stat -c%s ./public/REX-Player-preview-r${COMMIT_COUNT}-universal.apk 2>/dev/null || echo "${{ needs.build.outputs.universal_bytes }}")
-          export ARM64_BYTES=$(stat -c%s ./public/REX-Player-preview-r${COMMIT_COUNT}-arm64-v8a.apk 2>/dev/null || echo "${{ needs.build.outputs.arm64-v8a_bytes }}")
-          export ARMV7_BYTES=$(stat -c%s ./public/REX-Player-preview-r${COMMIT_COUNT}-armeabi-v7a.apk 2>/dev/null || echo "${{ needs.build.outputs.armeabi-v7a_bytes }}")
-          export X86_BYTES=$(stat -c%s ./public/REX-Player-preview-r${COMMIT_COUNT}-x86.apk 2>/dev/null || echo "${{ needs.build.outputs.x86_bytes }}")
-          export X86_64_BYTES=$(stat -c%s ./public/REX-Player-preview-r${COMMIT_COUNT}-x86_64.apk 2>/dev/null || echo "${{ needs.build.outputs.x86_64_bytes }}")
-          
-          export UNIVERSAL_BYTES=${UNIVERSAL_BYTES:-0}
-          export ARM64_BYTES=${ARM64_BYTES:-0}
-          export ARMV7_BYTES=${ARMV7_BYTES:-0}
-          export X86_BYTES=${X86_BYTES:-0}
-          export X86_64_BYTES=${X86_64_BYTES:-0}
-          
-          envsubst < .github/workflows/preview.template.html > ./public/index.html
-          envsubst < .github/workflows/preview.template.json > ./public/version.json
+          envsubst < .github/workflows/preview-arm64.template.html > ./public/index.html
+          envsubst < .github/workflows/preview-arm64.template.json > ./public/version.json
 
       - name: Inject changelog into version.json
         env:
           CHANGELOG_JSON: ${{ needs.build.outputs.changelog }}
         run: |
-          set -e
-          if jq -e . >/dev/null 2>&1 <<<"$CHANGELOG_JSON"; then
-            jq --argjson changelog "$CHANGELOG_JSON" '.changelog = $changelog' \
-              ./public/version.json > ./public/version.json.tmp
-            mv ./public/version.json.tmp ./public/version.json
-          else
-            echo "::warning::Changelog payload missing or invalid; version.json will not include changelog"
-          fi
+          set -euo pipefail
+          jq --argjson changelog "$CHANGELOG_JSON" '.changelog = $changelog' \
+            ./public/version.json > ./public/version.json.tmp
+          mv ./public/version.json.tmp ./public/version.json
 
       - name: Upload to GitHub Pages
         uses: actions/upload-pages-artifact@v3

@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk="app/build/outputs/apk/preview/app-arm64-v8a-preview.apk"
+          apk="app/build/outputs/apk/preview/app-preview-unsigned.apk"
           if [[ ! -f "$apk" ]]; then
             echo "::error::arm64-v8a preview APK not found"
             find app/build/outputs -type f -name '*.apk' -print || true
@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p preview
-          src="app/build/outputs/apk/preview/app-arm64-v8a-preview.apk"
+          src="app/build/outputs/apk/preview/app-preview-unsigned.apk"
           dst="preview/REX-Player-preview-arm64-v8a-${VERSION_TAG}.apk"
           test -f "$src"
           cp "$src" "$dst"

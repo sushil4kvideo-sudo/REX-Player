@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk="app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk"
+          apk="app/build/outputs/apk/release/app-release-unsigned.apk"
           if [[ ! -f "$apk" ]]; then
             echo "::error::Expected arm64-v8a APK was not produced"
             find app/build/outputs -type f -name '*.apk' -print || true
@@ -61,5 +61,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: REX-Player-arm64-v8a-release-unsigned-${{ env.SHORT_SHA }}
-          path: app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
