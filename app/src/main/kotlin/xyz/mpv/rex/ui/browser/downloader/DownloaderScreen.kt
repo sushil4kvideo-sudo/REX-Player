@@ -129,6 +129,7 @@ object DownloaderScreen : Screen {
                                 value = state.url,
                                 onValueChange = viewModel::onUrlChanged,
                                 modifier = Modifier.weight(1f),
+                                enabled = !state.isDownloading,
                                 singleLine = true,
                                 shape = RoundedCornerShape(22.dp),
                                 placeholder = { Text("Paste a YouTube video URL") },
@@ -149,6 +150,7 @@ object DownloaderScreen : Screen {
                                     }
                                 },
                                 modifier = Modifier.height(56.dp),
+                                enabled = !state.isResolving && !state.isDownloading,
                                 shape = RoundedCornerShape(20.dp),
                                 contentPadding = PaddingValues(horizontal = 16.dp),
                                 colors = ButtonDefaults.filledTonalButtonColors(

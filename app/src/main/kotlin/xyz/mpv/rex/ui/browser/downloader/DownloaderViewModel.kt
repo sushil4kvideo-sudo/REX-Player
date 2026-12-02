@@ -80,11 +80,16 @@ class DownloaderViewModel(
     @Volatile
     private var activeCall: Call? = null
     private var downloadJob: Job? = null
+    private var resolveJob: Job? = null
 
     fun onUrlChanged(value: String) {
+        if (_uiState.value.isDownloading) return
+        resolveJob?.cancel()
+        resolveJob = null
         _uiState.update {
             it.copy(
                 url = value,
+                isResolving = false,
                 resolved = null,
                 selectedQualityId = null,
                 needsAddon = false,
@@ -122,7 +127,8 @@ class DownloaderViewModel(
             )
         }
 
-        viewModelScope.launch {
+        resolveJob?.cancel()
+        resolveJob = viewModelScope.launch {
             try {
                 if (!ytDlClient.isAddonInstalled() || !ytDlClient.isAddonAuthentic()) {
                     _uiState.update {
@@ -656,6 +662,7 @@ class DownloaderViewModel(
     override fun onCleared() {
         activeCall?.cancel()
         downloadJob?.cancel()
+        resolveJob?.cancel()
         super.onCleared()
     }
 
