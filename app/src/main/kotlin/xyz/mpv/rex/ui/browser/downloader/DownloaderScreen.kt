@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -271,7 +270,7 @@ object DownloaderScreen : Screen {
                                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             } else {
                                 LinearProgressIndicator(
-                                    progress = { state.downloadProgress.coerceIn(0f, 1f) },
+                                    progress = { (state.downloadProgress ?: 0f).coerceIn(0f, 1f) },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
