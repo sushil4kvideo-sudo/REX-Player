@@ -13,7 +13,7 @@ plugins {
 android {
   namespace = "xyz.mpv.rex"
   compileSdk = 36
-  ndkVersion = "27.0.12077973"
+  ndkVersion = "27.3.13750724"
 
   defaultConfig {
     applicationId = "xyz.mpv.rexplayer"
