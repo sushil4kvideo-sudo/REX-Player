@@ -25,7 +25,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBar
@@ -62,7 +62,7 @@ import xyz.mpv.rex.preferences.preference.collectAsState
 import xyz.mpv.rex.presentation.Screen
 import xyz.mpv.rex.ui.browser.dialogs.CommunityLinksDialog
 import xyz.mpv.rex.ui.browser.folderlist.FolderListScreen
-import xyz.mpv.rex.ui.browser.networkstreaming.NetworkStreamingScreen
+import xyz.mpv.rex.ui.browser.downloader.DownloaderScreen
 import xyz.mpv.rex.ui.browser.playlist.PlaylistScreen
 import xyz.mpv.rex.ui.browser.recentlyplayed.RecentlyPlayedScreen
 import xyz.mpv.rex.ui.browser.shorts.ShortsScreen
@@ -217,12 +217,12 @@ object MainScreen : Screen {
     val youLabel = stringResource(R.string.you)
     val recentsLabel = stringResource(R.string.recents)
     val playlistsLabel = stringResource(R.string.playlists)
-    val networkLabel = stringResource(R.string.network)
+    val downloaderLabel = stringResource(R.string.downloader)
 
     val visibleTabs = remember(
       isShortsEnabled, enableTabYou, enableTabRecents, enableTabPlaylists, enableTabNetwork,
       bottomNavOrder,
-      homeLabel, shortsLabel, youLabel, recentsLabel, playlistsLabel, networkLabel
+      homeLabel, shortsLabel, youLabel, recentsLabel, playlistsLabel, downloaderLabel
     ) {
       val rawTabs = buildList {
         add(
@@ -255,8 +255,10 @@ object MainScreen : Screen {
         }
         if (enableTabNetwork) {
           add(
-            VisibleTab("network", networkLabel, Icons.Filled.Language, RexIcons.Language) {
-              NetworkStreamingScreen.Content()
+            // Keep the stable "network" tab id so existing bottom-navigation ordering
+            // and visibility preferences survive this feature change.
+            VisibleTab("network", downloaderLabel, Icons.Filled.Download, RexIcons.Download) {
+              DownloaderScreen.Content()
             }
           )
         }
