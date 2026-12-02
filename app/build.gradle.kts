@@ -1,3 +1,4 @@
+import com.android.build.api.variant.FilterConfiguration
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -6,17 +7,14 @@ plugins {
   alias(libs.plugins.kotlinx.serialization)
   alias(libs.plugins.ksp)
   alias(libs.plugins.room)
-  alias(libs.plugins.chaquopy)
 }
 
 android {
   namespace = "xyz.mpv.rex"
   compileSdk = 36
-  ndkVersion = "27.3.13750724"
 
   defaultConfig {
-    applicationId = "xyz.mpv.rexplayer"
-    ndk { abiFilters.add("arm64-v8a") }
+    applicationId = "xyz.mpv.rex"
     minSdk = 26
     targetSdk = 36
     versionCode = 217
@@ -34,13 +32,18 @@ android {
     buildConfigField("boolean", "IS_PREVIEW", "false")
   }
 
-  externalNativeBuild {
-    cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" }
-  }
-
   dependenciesInfo {
     includeInApk = false
     includeInBundle = false
+  }
+
+  splits {
+    abi {
+      isEnable = true
+      reset()
+      include("arm64-v8a")
+      isUniversalApk = false
+    }
   }
 
   signingConfigs {
@@ -147,18 +150,18 @@ android {
   }
 }
 
-chaquopy {
-  defaultConfig {
-    version = "3.12"
-    pip { install("yt-dlp[default]") }
-  }
-}
-
 androidComponents {
+  val abiCodes = mapOf("arm64-v8a" to 2)
+
   onVariants { variant ->
     variant.outputs.forEach { output ->
-      // Keep the existing arm64 version-code suffix for the single-ABI APK.
-      output.versionCode.set((output.versionCode.orNull ?: 0) * 10 + 2)
+      val abi = output.filters
+        .find { it.filterType == FilterConfiguration.FilterType.ABI }
+        ?.identifier
+
+      output.versionCode.set(
+        (output.versionCode.orNull ?: 0) * 10 + (abiCodes[abi] ?: 0)
+      )
     }
   }
 }

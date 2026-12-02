@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repo
@@ -28,12 +28,6 @@ jobs:
           java-version: 17
           cache: gradle
 
-      - name: Set up Python for the bundled yt-dlp engine
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
@@ -44,7 +38,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk="app/build/outputs/apk/release/app-release-unsigned.apk"
+          apk="app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk"
           if [[ ! -f "$apk" ]]; then
             echo "::error::Expected arm64-v8a APK was not produced"
             find app/build/outputs -type f -name '*.apk' -print || true
@@ -61,5 +55,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: REX-Player-arm64-v8a-release-unsigned-${{ env.SHORT_SHA }}
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          path: app/build/outputs/apk/release/app-arm64-v8a-release-unsigned.apk
           if-no-files-found: error

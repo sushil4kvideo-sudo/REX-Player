@@ -192,8 +192,8 @@ object DownloaderScreen : Screen {
                 if (state.needsAddon) {
                     item(key = "addon_required") {
                         StatusCard(
-                            title = "Built-in extractor is unavailable",
-                            detail = "The bundled yt-dlp engine could not start. Open extractor settings to inspect its status.",
+                            title = "REX Ytdlp is required",
+                            detail = "Install the official companion from yt-dlp settings to fetch YouTube formats.",
                             actionLabel = "Open extractor settings",
                             onAction = { backstack.add(YtdlSettingsScreen) },
                         )
